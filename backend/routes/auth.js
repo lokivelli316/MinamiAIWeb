@@ -6,12 +6,20 @@ import pool from '../db/db.js';
 const router = express.Router();
 
 // Register
+const USERNAME = /^[A-Za-z0-9_]{3,32}$/;   // same rule as the users_username_shape constraint
+
 router.post('/register', async (req, res) => {
-    const { username, password } = req.body;
+    const { username, password } = req.body ?? {};
+    if (typeof username !== 'string' || !USERNAME.test(username)) {
+        return res.status(400).json({ error: 'Username must be 3-32 letters, numbers or _' });
+    }
+    if (typeof password !== 'string' || password.length < 8) {
+        return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
 
     try {
         const existing = await pool.query(
-            'SELECT * FROM users WHERE username = $1', [username]
+            'SELECT 1 FROM users WHERE LOWER(username) = LOWER($1)', [username]
         );
         if (existing.rows.length > 0) {
             return res.status(400).json({ error: 'Username already taken' });
@@ -40,11 +48,14 @@ router.post('/register', async (req, res) => {
 
 // Login
 router.post('/login', async (req, res) => {
-    const { username, password } = req.body;
+    const { username, password } = req.body ?? {};
+    if (typeof username !== 'string' || typeof password !== 'string') {
+        return res.status(400).json({ error: 'Invalid username or password' });
+    }
 
     try {
         const result = await pool.query(
-            'SELECT * FROM users WHERE username = $1', [username]
+            'SELECT * FROM users WHERE LOWER(username) = LOWER($1)', [username]
         );
         if (result.rows.length === 0) {
             return res.status(400).json({ error: 'Invalid username or password' });

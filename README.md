@@ -55,7 +55,7 @@ cd MinamiAIWeb
 
 ```bash
 createdb minamidb
-psql minamidb -f schema.sql
+psql minamidb -f 001_init.sql      # safe to re-run; also upgrades databases built from the old schema.sql
 ```
 
 **Backend**
@@ -72,9 +72,14 @@ DATABASE_URL=postgres://user:password@localhost:5432/minamidb
 GROQ_API_KEY=your_key
 ELEVENLABS_API_KEY=your_key
 JWT_SECRET=any_long_random_string
-ADMIN_PASSWORD=your_admin_password
+ADMIN_PASSWORD=at_least_12_characters
 FRONTEND_URL=http://localhost:5173
+DATABASE_SSL=disable          # local Postgres only; leave unset for Neon/hosted (TLS is verified)
 ```
+
+- If `ADMIN_PASSWORD` is missing or shorter than 12 characters, the admin panel stays **closed** (503) rather than open.
+- For a database host with its own certificate authority, put its PEM in `DATABASE_CA_CERT`.
+- Tests (need a database with `001_init.sql` applied): `cd backend && DATABASE_URL=... DATABASE_SSL=disable npm test`
 
 ```bash
 node server.js
