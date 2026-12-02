@@ -183,11 +183,25 @@ router.post('/conversation', authMiddleware, async (req, res) => {
     }
 });
 
+// Every transcript read or write is scoped to the logged-in user. A conversation
+// that isn't theirs (or doesn't exist) is a 404 — we don't reveal which.
+async function ownsConversation(conversationId, userId) {
+    if (!/^\d{1,10}$/.test(String(conversationId))) return false;
+    const r = await pool.query('SELECT 1 FROM conversations WHERE id = $1 AND user_id = $2', [conversationId, userId]);
+    return r.rowCount === 1;
+}
+
 // Send a message and get a response
 router.post('/message', authMiddleware, async (req, res) => {
     const { conversation_id, content } = req.body;
+    if (typeof content !== 'string' || !content.trim()) {
+        return res.status(400).json({ error: 'Message is empty' });
+    }
 
     try {
+        if (!(await ownsConversation(conversation_id, req.user.id))) {
+            return res.status(404).json({ error: 'Conversation not found' });
+        }
         const memories = await fetchMemories(req.user.id);
 
         // Split memories by type so they're injected into the prompt naturally
@@ -246,6 +260,9 @@ router.post('/message', authMiddleware, async (req, res) => {
 // Get conversation history
 router.get('/history/:conversation_id', authMiddleware, async (req, res) => {
     try {
+        if (!(await ownsConversation(req.params.conversation_id, req.user.id))) {
+            return res.status(404).json({ error: 'Conversation not found' });
+        }
         const result = await pool.query(
             'SELECT role, content, created_at FROM messages WHERE conversation_id = $1 ORDER BY created_at ASC',
             [req.params.conversation_id]

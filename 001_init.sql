@@ -1,6 +1,6 @@
 -- MinamiAI schema
 -- Target: PostgreSQL 14+
--- Apply with: psql "$DATABASE_URL" -f migrations/001_init.sql
+-- Apply with: psql "$DATABASE_URL" -f 001_init.sql   (from the repo root)
 --
 -- These four tables back the application: the interactive chat window,
 -- TTS playback, the animated avatar, and cross-session memory.
@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS memories (
         REFERENCES messages(id) ON DELETE SET NULL,
     content           TEXT        NOT NULL,
     importance        SMALLINT    NOT NULL,
+    type              VARCHAR(32) NOT NULL DEFAULT 'user_fact',
     expires_at        TIMESTAMPTZ,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
@@ -105,6 +106,13 @@ CREATE TABLE IF NOT EXISTS memories (
             (importance < 5 AND expires_at IS NOT NULL)
         )
 );
+
+-- Databases built from an earlier version of this file lack memories.type
+-- (the app reads and writes it: 'user_fact' / 'minami_memory').
+ALTER TABLE memories ADD COLUMN IF NOT EXISTS type VARCHAR(32) NOT NULL DEFAULT 'user_fact';
+
+-- Databases built from the old backend/db/schema.sql lack users.role.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR(16) NOT NULL DEFAULT 'user';
 
 -- Retrieval path: highest-importance live memories for one user.
 CREATE INDEX IF NOT EXISTS memories_user_importance_idx

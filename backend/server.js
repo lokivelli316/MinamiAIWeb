@@ -142,7 +142,10 @@ app.put('/api/admin/memories/:id', adminMiddleware, async (req, res) => {
 })
 
 app.delete('/api/admin/memories', adminMiddleware, async (req, res) => {
-    const { ids } = req.body
+    const ids = req.body?.ids
+    if (!Array.isArray(ids) || ids.length === 0 || !ids.every(id => Number.isInteger(id) && id > 0)) {
+        return res.status(400).json({ error: 'ids must be a non-empty list of memory ids' })
+    }
     try {
         await pool.query(
             `DELETE FROM memories WHERE id = ANY($1)`,
